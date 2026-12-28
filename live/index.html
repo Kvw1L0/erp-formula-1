@@ -1,0 +1,129 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Race Live</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#1c2941,transparent 65%),#080c13;color:#f3f6ff;font:18px system-ui;min-height:100vh;--a:#caff38}main{width:min(94%,1150px);margin:auto;padding:3vh 0}header,.line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}h1,h2,b{letter-spacing:-.04em}h1{font-size:clamp(30px,4vw,76px);margin:.3em 0}small,label{font:bold .8em monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--a)}button,input,textarea,select,a{font:inherit;color:inherit;background:#192334;border:1px solid #394359;padding:14px;border-radius:10px;margin:4px;max-width:100%}button,a{cursor:pointer;font-weight:650}button:hover,button.on{border-color:var(--a);color:var(--a)}.go{background:var(--a);color:#071018!important}section{padding:20px;margin:18px 0;background:#101724;border:1px solid #273044;border-radius:16px}textarea{width:98%;height:42vh;font:14px monospace}#clock{font:bold 1.6em monospace;color:var(--a)}.led main{width:94%;font-size:2.3vh}.lane{display:grid;grid-template-columns:24% 1fr 12%;align-items:center;border-bottom:1px solid #334155;height:var(--h);font-size:min(2.8vh,calc(var(--h)*.55))}.lane b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.track{background:repeating-linear-gradient(90deg,#344156 0 1px,transparent 1px 10%);margin-right:5vw;border-right:3px dashed white}.car{position:relative;width:4vw;height:1.5em;background:currentColor;clip-path:polygon(0 5%,10% 5%,10% 35%,17% 35%,17% 0,35% 0,35% 24%,55% 30%,72% 43%,72% 5%,85% 5%,85% 40%,94% 40%,94% 12%,100% 12%,100% 88%,94% 88%,94% 60%,85% 60%,85% 95%,72% 95%,72% 57%,55% 70%,35% 76%,35% 100%,17% 100%,17% 65%,10% 65%,10% 95%,0 95%);animation:drive 3s ease both}@keyframes drive{from{left:var(--x)}to{left:var(--y)}}.hero{font-size:8vw;text-align:center;padding-top:7vh;font-weight:900;color:var(--a)}#error{position:fixed;bottom:0;background:#ac283b;width:100%;text-align:center;z-index:5}img{max-height:6vh}video{width:100%;height:90vh}summary{cursor:pointer;padding:10px}.choice{width:100%;text-align:left;margin:6px 0}p{line-height:1.45}a{display:inline-block}body.black{background:black}
+</style>
+<main id="app"></main><div id="error"></div>
+<script>
+const $=id=>document.getElementById(id),app=$('app'),path=location.pathname,admin=path==='/admin',led=path==='/race-screen',participant=path==='/participant'
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const button=(label,js,cls='')=>'<button class="'+cls+'" onclick="'+js+'">'+esc(label)+'</button>'
+const call=(label,op,cls='')=>button(label,"act('"+op+"')",cls)
+const phrases={grid:'Parrilla',run:'En pista',pause:'Bandera roja',locked:'Pits cerrados',result:'Clasificación'}
+let auth=JSON.parse(sessionStorage.getItem(path)||'{}'),g,stamp='',delta=0,busy=false,step=0,spoken=0,last=0
+const draft=()=>g.id+'-'+g.round+'-'+auth.id
+const answers=()=>JSON.parse(localStorage.getItem(draft())||'[]')
+function login(){
+ app.innerHTML='<h1>Race Live</h1><form onsubmit="enter();return false"><input id="pass" type="password" required placeholder="'+(admin?'Clave de dirección':'PIN de equipo')+'"><button class="go">Entrar</button></form>'
+}
+async function api(data){
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(data.op==='suggest'?17000:4500)})
+ const v=await r.json()
+ if(v.error)throw Error(v.error)
+ return v
+}
+async function enter(){
+ try{auth=admin?{key:$('pass').value}:await api({op:'join',pin:$('pass').value.trim()})
+ sessionStorage.setItem(path,JSON.stringify(auth));act('state')
+ }catch(e){$('error').textContent=e.message}
+}
+function logout(){sessionStorage.removeItem(path);location.reload()}
+async function act(op,data={}){
+ if(busy){if(op!=='state'){const token=g?.round;setTimeout(()=>{if(token===g?.round)act(op,data)},100)}return}
+ busy=true
+ try{
+ const start=Date.now(),old=g
+ const v=await api({op,...auth,admin,participant,led,round:g?.round,...data})
+ delta=v.now-(Date.now()+start)/2
+ if(old?.round!==v.round)step=0
+ g=v
+ if(participant&&g.receipt){localStorage.removeItem(draft());localStorage.removeItem(draft()+'pending')}
+ if(op!=='state'||last===-1)$('error').textContent=''
+ last=Date.now()
+ const key=JSON.stringify([g.id,g.phase,g.scene,g.cue,g.round,g.teams.map(t=>[t.points,t.sent,admin&&t.online,admin&&t.tyre]),admin&&g.led,g.tyre,g.radio,g.pit,g.audit?.length])
+ if(key!==stamp){stamp=key;render()}
+ }catch(e){
+ $('error').textContent=e.name==='TypeError'||e.name==='TimeoutError'?'Sin enlace · reconectando…':e.message
+ last=-1
+ if(['Clave incorrecta','Sesión caducada'].includes(e.message)){auth={};sessionStorage.removeItem(path);login()}
+ }finally{busy=false}
+}
+function poll(){
+ if((admin||participant)&&!auth.key)return
+ if(participant&&last!==-1&&g?.phase==='run'&&!g.receipt&&localStorage.getItem(draft()+'pending'))act('send',{answers:answers()})
+ else act('state')
+}
+function choose(i){const a=answers();a[step]=i;localStorage.setItem(draft(),JSON.stringify(a));render()}
+function send(){localStorage.setItem(draft()+'pending','1');render();poll()}
+function team(){
+ const t=g.teams.find(t=>t.id===auth.id)
+ let out='<h1>'+esc(t.name)+'</h1><small>P'+(g.teams.indexOf(t)+1)+' · '+t.points+' pts · Riesgo próximo descuento '+t.risk+'</small>'
+ if(g.radio){
+ out+='<section>📻 '+esc(g.radio.text)+'</section>'
+ if(spoken!==g.radio.at){spoken=g.radio.at;speak(g.radio.text)}
+ }
+ out+='<p>'+g.roles.map((r,i)=>esc(r)+' · asiento '+((i+g.index)%g.roles.length+1)).join(' / ')+'</p>'
+ if(g.phase==='result'){const r=g.rows[t.id];return out+'<h2>+'+r.gain+' pts · '+(r.ms===null?'Sin envío':(r.ms/1000).toFixed(2)+' s')+'</h2>'+review()}
+ if(g.receipt)return out+'<h2>✓ Envío confirmado</h2>Mira la pantalla central.'
+ if(g.phase!=='run')return out+'<h2>'+phrases[g.phase]+'</h2>'
+ if(!g.tyre)return out+'<h2>Elijan estrategia</h2>'+['Blando · +100 si perfecto antes del 60% del tiempo, si no −50','Medio · sin modificador','Duro · protege hasta 50 de riesgo'].map((l,i)=>button(l,"act('tyre',{tyre:'"+['soft','medium','hard'][i]+"'})",'choice')).join('')
+ if(localStorage.getItem(draft()+'pending'))return out+'<h2>Esperando confirmación…</h2>Respaldo guardado en esta tablet.'
+ const a=answers(),s=g.task.steps[step],n=g.task.steps.length
+ return out+'<section><small>Decisión '+(step+1)+' / '+n+'</small><p>'+esc(g.task.description)+'</p><h2>'+esc(s.title)+'</h2><p>'+esc(s.description)+'</p>'+s.options.map((x,i)=>button(x,'choose('+i+')','choice '+(a[step]===i?'on':''))).join('')+'</section>'+(step?button('Anterior','step--;render()'):'')+(a[step]!=null?(step<n-1?button('Siguiente','step++;render()','go'):button('Confirmar envío','send()','go')):'')
+}
+function speak(text){if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(text);u.lang='es-CL';speechSynthesis.speak(u)}}
+function review(){return g.solution.map((s,i)=>'<section><small>Decisión '+(i+1)+'</small><h2>'+esc(s.title)+'</h2>'+esc(s.text)+'<p>'+esc(s.feedback)+'</p></section>').join('')}
+function configure(){try{const config=JSON.parse($('config').value);if(confirm('¿Aplicar y renovar todos los PIN?'))act('configure',{config})}catch(e){alert(e.message)}}
+function correct(id){const delta=Number(prompt('Ajuste de puntos'));if(delta)act('adjust',{id,delta,reason:prompt('Motivo')})}
+async function suggest(id){
+ try{const token=g.round,v=await api({...auth,id,op:'suggest'}),message=prompt('Confirmar radio',v.text);if(message&&token===g.round)act('radio',{id,message})}catch(e){alert(e.message)}
+}
+function radio(id){const t=g.teams.find(t=>t.id===id),message=prompt('Radio',t.name+', '+(t.risk?'prioricen calidad. Tienen riesgo acumulado.':'mantengan el ritmo. Posición '+(g.teams.indexOf(t)+1)));if(message)act('radio',{id,message})}
+function download(csv){
+ const rows=[['Sector','Equipo','Tiempo ms','Base','Estrategia','Riesgo','Pit','Boost %','Ganancia','Total','Opciones desde 0'],...g.history.flatMap((rs,i)=>rs.map(r=>[i+1,r.name,r.ms,r.base,r.tyre,r.risk,r.pit,r.boost,r.gain,r.total,r.answers.join('/')]))]
+ const text=csv?rows.map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\n'):JSON.stringify(g,null,2)
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download='race.'+(csv?'csv':'json');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function control(){
+ const {brand,color,cases,pole,drs,logo,film,roles,prize}=g
+ const config={brand,color,logo,film,prize,roles,pole,drs,names:[...g.teams].sort((a,b)=>a.id-b.id).map(t=>t.name),cases}
+ return '<h1>'+esc(g.title)+'</h1><small>LED '+(g.led?'✓':'pendiente')+' · '+g.teams.filter(t=>t.online).length+' conectados · '+g.teams.filter(t=>t.sent).length+' envíos</small><section>'+
+ ({grid:call('GO · iniciar','go','go'),run:call('Pausa','pause')+call('Cerrar','lock'),pause:call('Reanudar','resume','go')+call('Cerrar','lock'),locked:call('Revelar','reveal','go'),result:g.index+1<g.count?call('Siguiente sector','next','go'):''}[g.phase])+
+ (g.demo&&g.phase==='run'?call('Simular','simulate'):'')+'</section>'+
+ call('Volver','back')+Object.entries({hold:g.held?'Soltar LED':'Hold LED',grid:'Parrilla',clock:'Reloj',black:'Blackout',...(film?{film:'Video'}:{}),...g.phase==='result'?{race:'Replay',review:'Soluciones',podium:'Podio'}:{}}).map(([s,l])=>button(l,"act('scene',{scene:'"+s+"'})")).join('')+
+ '<section>'+g.teams.map(t=>'<div class="line"><b>'+(t.online?'🟢 ':'⚪ ')+esc(t.name)+' · '+t.points+' '+(t.sent?'✓':'')+'</b><code>'+t.pin+'</code><div>'+button('Radio','radio('+t.id+')')+(g.ai?button('IA','suggest('+t.id+')'):'')+button('Liberar',"if(confirm('¿Desconectar tablet?'))act('release',{id:"+t.id+"})")+(g.phase==='result'?button('Ajustar','correct('+t.id+')'):'')+'</div></div>').join('')+'</section>'+
+ button('CSV','download(true)')+button('Registro privado','download(false)')+button('Salir','logout()')+
+ (g.phase==='grid'&&!g.index?'<details id="editor"><summary>Personalizar campeonato y casos</summary><textarea id="config">'+esc(JSON.stringify(config,null,2))+'</textarea>'+button('Aplicar','configure()')+'</details>':'')+
+ button('Archivar y reiniciar',"if(prompt('Escribe NUEVO para archivar')==='NUEVO')act('new',{confirm:g.id})")
+}
+function board(){
+ if(g.scene==='race'&&g.teams[1]&&g.teams[0].points-g.teams[1].points<30)document.title='Foto finish · Race Live'
+ if(g.scene==='film'&&/^[/]media[/][\w-]+\.mp4$/.test(g.film))return '<video controls autoplay muted src="'+g.film+'"></video>'
+ if(g.scene==='review')return '<div style="font-size:1.6vh;display:grid;grid-template-columns:1fr 1fr;gap:1vh">'+review()+'</div>'
+ if(g.scene==='podium')return '<div class="hero">'+esc(g.prize)+'</div>'+g.teams.slice(0,3).map((t,i)=>'<h1 style="text-align:center">'+(i+1)+' · '+esc(t.name)+' / '+t.points+'</h1>').join('')
+ const max=Math.max(1000,...g.teams.map(t=>t.points))
+ if(g.scene==='clock')return '<div class="hero" id="big"></div><h1>'+esc(g.title)+'</h1><h2>'+g.teams.filter(t=>t.sent).length+' / '+g.teams.length+' en pits</h2>'
+ return '<h1>'+esc(g.title)+(g.scene==='race'&&g.teams[0].points-g.teams[1].points<30?' · FOTO FINISH':'')+'</h1><div style="--h:'+Math.min(10,72/g.teams.length)+'vh">'+g.teams.map((t,i)=>{
+ const r=g.scene==='race'?g.rows?.[t.id]:null
+ return '<div class="lane"><b>'+String(i+1).padStart(2,'0')+'　'+esc(t.name)+(i?'　−'+(g.teams[0].points-t.points):'')+'</b><div class="track"><div class="car" style="color:hsl('+t.id*137+' 88% 62%);--x:'+Math.max(0,(r?.before??t.points)*94/max)+'%;--y:'+Math.max(0,t.points*94/max)+'%"></div></div><strong>'+t.points+(t.sent&&g.phase!=='result'?' ✓':r?.boost?' ⚡':'')+'</strong></div>'
+ }).join('')+'</div>'
+}
+function render(){
+ if(led&&g.held&&app.childElementCount){document.querySelector('video')?.pause();return}
+ const draftText=$('config')?.value,open=$('editor')?.open
+ document.body.style.setProperty('--a',g.color)
+ document.body.className=led?(g.scene==='black'?'black':'led'):''
+ if(led&&g.scene==='black'){app.innerHTML='';return}
+ app.innerHTML='<header><small>'+(/^[/]media[/][\w-]+\.(png|jpg)$/.test(g.logo)?'<img src="'+g.logo+'"> ':'')+esc(g.brand)+(g.demo?' · ENSAYO':'')+' / '+(g.index+1)+' DE '+g.count+'</small><b>'+phrases[g.phase]+'</b><span id="clock"></span></header>'+
+ (admin?control():participant?team():led?board():'<h1>'+esc(g.title)+'</h1><h2>'+({grid:'Presenta las escuderías',run:'Anuncia el tiempo restante',pause:'Espera a dirección',locked:'Pide mirar la pantalla',result:'Comenta la mejor decisión y el líder'}[g.phase])+'</h2>'+g.teams.map(t=>'<p>'+esc(t.name)+' · '+t.points+' pts '+(t.sent?'✓':'')+'</p>').join(''))
+ if(open&&$('editor')){$('editor').open=true;$('config').value=draftText}
+ updateClock()
+}
+function updateClock(){if(led&&g.held)return;if($('clock'))$('clock').textContent=['run','pause'].includes(g.phase)?Math.max(0,Math.ceil((g.end-(g.phase==='pause'?g.paused:Date.now()+delta))/1000))+' s':'';if($('big'))$('big').textContent=$('clock').textContent||phrases[g.phase]}
+addEventListener('keydown',e=>{
+ if(!admin||!g||e.repeat||/INPUT|TEXTAREA/.test(e.target.tagName))return
+ const op={F6:'go',F7:g.phase==='pause'?'resume':'pause',F8:'lock',F9:'reveal',F10:'next'}[e.key]
+ if(op){e.preventDefault();act(op)}
+})
+if(path==='/')app.innerHTML='<h1>Race Live</h1>'+['participant','race-screen','host','admin'].map((x,i)=>'<a href="/'+x+'">'+['Escudería','Pantalla','Animador','Dirección'][i]+'</a>').join('')
+else{if((admin||participant)&&!auth.key)login();poll();setInterval(poll,1000);setInterval(updateClock,100)}
+</script></html>

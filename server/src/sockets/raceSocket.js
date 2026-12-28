@@ -143,14 +143,7 @@ export function setupRaceSockets(io) {
     // 8. ADMIN: SIMULAR Y FINALIZAR CASO AUTOMÁTICAMENTE (BOTÓN DE PRUEBA RÁPIDA)
     socket.on('admin_auto_finish_case', (callback) => {
       try {
-        // Si no hay caso activo, iniciar el primero disponible
-        if (raceController.state.status !== 'ACTIVE_CASE') {
-          const firstCase = db.getCases()[0];
-          raceController.startCase(firstCase?.id);
-        }
-
-        // Generar envíos simulados para todos los equipos pendientes
-        raceController.simulateMissingSubmissions();
+        if (raceController.state.status !== 'ACTIVE_CASE') throw new Error('Sin ronda activa');
 
         // Bloquear y calcular
         raceController.lockCase();

@@ -163,15 +163,7 @@ export default function AdminPage() {
     setTimeout(() => setNotification(''), 3000);
   };
 
-  const handleSimulate10Teams = async () => {
-    setIsLoading(true);
-    const res = await cloudActions.simulate10Teams(selectedCase, currentSector, totalSectors);
-    setIsLoading(false);
-    if (res?.success) {
-      setNotification('🏎️ Simulación de 6 Escuderías en vivo ejecutada.');
-      setTimeout(() => setNotification(''), 4000);
-    }
-  };
+  
 
   // Hard Reset de máxima seguridad (Foja Cero)
   const handleHardReset = async () => {
@@ -471,17 +463,7 @@ export default function AdminPage() {
                     <span className="text-[9px] opacity-60 font-normal">Conserva kilometraje acumulado</span>
                   </button>
 
-                  {/* 4. Simulación 6 Escuderías */}
-                  <button
-                    type="button"
-                    onClick={handleSimulate10Teams}
-                    disabled={isLoading}
-                    className="p-4 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 hover:from-purple-500 text-white font-mono font-bold text-xs uppercase flex flex-col items-center justify-center gap-1.5 transition-all shadow-lg shadow-purple-600/25 active:scale-95 border border-purple-400/30"
-                  >
-                    <Users className="w-5 h-5 fill-current" />
-                    <span>🏎️ SIMULAR 6 ESCUDERÍAS</span>
-                    <span className="text-[9px] opacity-85 font-normal">Demo instantánea de carrera</span>
-                  </button>
+                  
                 </div>
               </div>
 
