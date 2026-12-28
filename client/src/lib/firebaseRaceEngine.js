@@ -159,34 +159,7 @@ class FirebaseRaceEngine {
   // 5. Finalizar automáticamente y calcular resultados (Botón Auto / Demo)
   async autoFinish(currentCase, currentSectorIndex = 1, totalSectors = 5) {
     this.init();
-    if (!this.db) return;
-    const steps = currentCase?.steps || [];
-    const subsSnap = await get(ref(this.db, 'f1_race/submissions'));
-    const currentSubs = subsSnap.val() || {};
-
-    // Rellenar respuestas para los equipos que no enviaron
-    for (const team of TEAMS_LIST) {
-      if (!currentSubs[team.id]) {
-        const simAnswers = {};
-        // Simulación variada: algunos perfectos, algunos con pequeños errores
-        const isPerfect = team.id === 1 || team.id === 4 || team.id === 6 || Math.random() > 0.45;
-        const durationMs = Math.round((7 + Math.random() * 20) * 1000);
-
-        steps.forEach(s => {
-          if (isPerfect) {
-            const bestOpt = s.options.reduce((p, c) => (c.points > p.points ? c : p), s.options[0]);
-            simAnswers[s.id] = bestOpt.id;
-          } else {
-            const rndOpt = s.options[Math.floor(Math.random() * s.options.length)];
-            simAnswers[s.id] = rndOpt.id;
-          }
-        });
-
-        await this.submitAnswers(team.id, simAnswers, Date.now() - durationMs, currentCase);
-      }
-    }
-
-    // Calcular y revelar resultados
+    if (!this.db) throw new Error('Sin conexión');
     return await this.calculateAndRevealResults(currentCase, currentSectorIndex, totalSectors);
   }
 
