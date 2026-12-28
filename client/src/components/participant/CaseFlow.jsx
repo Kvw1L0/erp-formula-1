@@ -135,7 +135,6 @@ export default function CaseFlow({ currentCase, onSubmitAnswers, isSubmitting, t
     // Limpiar borrador local
     if (typeof window !== 'undefined' && currentCase?.id) {
       try {
-        localStorage.removeItem(`f1_draft_${currentCase.id}_team_${teamId}`);
       } catch (e) {}
     }
 
