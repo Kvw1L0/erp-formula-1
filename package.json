@@ -4,6 +4,8 @@
   "description": "ERP Formula 1 - NetSuite Gamification & Live Telemetry",
   "private": true,
   "scripts": {
+    "start": "node live/server.mjs",
+    "test": "node --test live/test.mjs",
     "install:all": "cd server && npm.cmd install && cd ../client && npm.cmd install",
     "server": "cd server && node src/server.js",
     "client": "cd client && npm.cmd run dev",
