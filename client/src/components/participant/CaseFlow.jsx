@@ -132,11 +132,7 @@ export default function CaseFlow({ currentCase, onSubmitAnswers, isSubmitting, t
     triggerHaptic([70, 40, 120]);
     sounds.playPitStopConfirm();
 
-    // Limpiar borrador local
-    if (typeof window !== 'undefined' && currentCase?.id) {
-      try {
-      } catch (e) {}
-    }
+    // El participante elimina el borrador tras recibir confirmación.
 
     onSubmitAnswers(selectedAnswers);
   };
