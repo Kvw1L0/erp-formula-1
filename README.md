@@ -1,3 +1,7 @@
+## [Race Live · guía de operación](live/README.md)
+
+Para el nuevo modo de evento usa Node 24 y sigue la guía antes de iniciar. La documentación siguiente describe el sistema anterior. El cierre de ronda ya no completa respuestas ausentes.
+
 # 🏎️ El Gran Premio de la Eficiencia (F1 / NetSuite ERP Gamification)
 
 Aplicación web interactiva en tiempo real para eventos corporativos (100 personas divididas en 10 equipos) diseñada para gamificar la capacitación del sistema ERP (NetSuite) bajo la temática de **"Cultura Pits / Fórmula 1"**.
