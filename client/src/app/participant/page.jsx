@@ -166,6 +166,7 @@ export default function ParticipantPage() {
       );
       if (res?.success) {
         setHasSubmitted(true);
+        try { localStorage.removeItem(`f1_draft_${gameState.currentCase.id}_team_${team.id}`); } catch {}
         if (res.durationSeconds) {
           setSubmissionTimeFormatted(`${res.durationSeconds}s`);
         } else if (res.durationFormatted) {
